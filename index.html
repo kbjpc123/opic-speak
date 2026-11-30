@@ -1187,7 +1187,7 @@ $('qatrtoggle').onclick=()=>{
 };
 $('qatrall').onclick=qaTranslateAll;
 /* --- 랜덤 질문 연습 (선택한 주제에서 무작위로, 다 돌 때까지 중복 없이) --- */
-let qrBag=[],qrBagKey='',qrCur=null,qrQB=null,qrAB=null,qrQT='',qrQP=null;
+let qrBag=[],qrBagKey='',qrCur=null,qrQB=null,qrAB=null,qrQT='',qrQP=null,qrTopic='';
 function qaRandNext(){
  const vis=qa.pairs.filter(p=>(qaCur==='all'||p.t===qaCur)&&p.q&&p.q.trim());
  if(!vis.length){$('qamsg').textContent='이 주제에는 들을 질문이 없어요.';return}
@@ -1206,7 +1206,7 @@ function qaRandNext(){
  $('qra').innerHTML='';$('qra').classList.add('hide');$('qrplaya').classList.add('hide');$('qrans').textContent='👀 답변 보기';
  const tn=qaCur==='all'?'전체':((qa.topics.find(t=>t.id===qaCur)||{}).name||'');
  $('qrinfo').textContent=' '+tn+' · 이번 바퀴 남은 질문 '+qrBag.length+'개';
- $('qarand').classList.remove('hide');
+ qrTopic=qaCur;$('qarand').classList.remove('hide');
  qaPlayList(qaItemsOf(qrQB,qrQT,'q'),'rand');
 }
 function qrRefresh(){
@@ -1214,7 +1214,7 @@ function qrRefresh(){
  qrQB=qaBlock('Q.',qrQT,{pair:qrQP,field:'q',key:qrQP.id+':q'});$('qrq').innerHTML='';$('qrq').append(qrQB);
  if(qrAB){qrAB=qaBlock('A.',qrCur.a,{pair:qrCur,field:'a',key:qrCur.id+':a'});$('qra').innerHTML='';$('qra').append(qrAB)}
 }
-function renderQA(){renderQAList();try{qrRefresh()}catch(e){}}
+function renderQA(){renderQAList();try{if(qrTopic!==qaCur)$('qarand').classList.add('hide');qrRefresh()}catch(e){}}
 $('qarandom').onclick=qaRandNext;
 $('qrnext').onclick=qaRandNext;
 $('qrplay').onclick=()=>{
@@ -1336,7 +1336,7 @@ $('audioup').onclick=async()=>{
 };
 $('ttsclear').onclick=async()=>{await idbClear();ttsMem.clear();$('ttsmsg').textContent='저장된 음성을 지웠어요.'};
 function setTab(n){
- if(n!==2)qaStop();
+ if(n!==2){qaStop();$('qarand').classList.add('hide')}
  $('setup').classList.toggle('hide',n!==1);
  $('qa').classList.toggle('hide',n!==2);
  $('settings').classList.toggle('hide',n!==3);
