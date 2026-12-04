@@ -1076,13 +1076,13 @@ function renderQAList(){
    const ok=document.createElement('button');ok.textContent='저장';
    ok.onclick=()=>{
     const nq=q.value.trim(),na=a.value.trim(),nqk=qk.value.trim(),nak=ak.value.trim();
-    p.qk=(nq!==p.q&&nqk===(p.qk||''))?'':nqk;
-    p.ak=(na!==p.a&&nak===(p.ak||''))?'':nak;
+    p.qk=nqk;
+    p.ak=nak;
     const nx=[];
     xs.forEach(r=>{
      const xq=r.q.value.trim(),xk=r.qk.value.trim();
      if(!xq)return;
-     nx.push({id:r.id,q:xq,qk:(xq!==r.old&&xk===r.oldk)?'':xk});
+     nx.push({id:r.id,q:xq,qk:xk});
     });
     if(nx.length)p.x=nx;else delete p.x;
     p.memo=mm.value.trim();p.q=nq;p.a=na;qaEditing=null;qaSave();renderQA();
