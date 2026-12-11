@@ -180,6 +180,7 @@ textarea,input,select{font-size:16px}
   <div class="row">
    <button class="sec" id="qarandom" style="flex:1 1 140px">🎲 랜덤 질문</button>
   </div>
+  <div id="qaprog" class="hide" style="height:8px;border-radius:4px;background:var(--bd);margin-top:8px;overflow:hidden"><div id="qaprogf" style="height:100%;width:0;background:var(--ac);transition:width .3s"></div></div>
   <div class="hint" id="qamsg" style="margin-top:6px">문장을 누르면 그 문장만 재생돼요. 음성은 한 번 만들면 이 기기에 저장돼서 다음부터는 바로 나와요.</div>
  </div>
  <div class="card hide" id="qarand">
@@ -893,17 +894,30 @@ async function qaPregen(){
  if(!texts.length){$('qamsg').textContent='만들 질문·답변이 없어요.';return}
  qaPre=true;$('qapregen').textContent='⏹ 만들기 멈춤';
  try{wakeOn()}catch(e){}
+ $('qaprog').classList.remove('hide');$('qaprogf').style.width='0';
+ if(cfg.ttsEngine==='kokoro'){try{await kokoroLoad()}catch(e){}}
  let done=0,made=0,cloud=0,fail=0,err='';const q=texts.slice();
- const upd=()=>{const m='🎧 음성 미리 만드는 중… '+done+'/'+texts.length+(fail?' (실패 '+fail+')':'');$('qamsg').textContent=m;$('bgmsg').textContent=m};
+ const act=new Map();
+ const upd=()=>{
+  const pct=Math.round(done/texts.length*100);
+  $('qaprogf').style.width=pct+'%';
+  $('qapregen').textContent='⏹ 멈춤 ('+done+'/'+texts.length+')';
+  let cur='';
+  if(act.size){const [t,t0]=[...act.entries()][0];cur=' · 지금: "'+t.slice(0,26)+(t.length>26?'…':'')+'" '+Math.floor((Date.now()-t0)/1000)+'초';}
+  const m='🎧 음성 미리 만드는 중… '+done+'/'+texts.length+' ('+pct+'%)'+(fail?' · 실패 '+fail:'')+cur;
+  $('qamsg').textContent=m;$('bgmsg').textContent='🎧 음성 '+done+'/'+texts.length;
+ };
  upd();
+ const tick=setInterval(upd,1000);
  const worker=async()=>{
   while(q.length&&qaPre){
-   const t=q.shift();
+   const t=q.shift();act.set(t,Date.now());
    try{const b=await ttsGet(t);if(b._cloud)cloud++;else if(!b._c)made++}catch(e){fail++;err=(e&&e.message)||String(e);if(fail>=3)q.length=0}
-   done++;upd();
+   act.delete(t);done++;upd();
   }
  };
  await Promise.all([worker(),worker()]);
+ clearInterval(tick);$('qaprog').classList.add('hide');
  const stopped=!qaPre;qaPre=false;$('qapregen').textContent='🎧 음성 미리 만들기';$('bgmsg').textContent='';
  if(!studying&&!qaPlaying)try{wakeOff()}catch(e){}
  $('qamsg').textContent=(stopped?'멈췄어요. ':'끝났어요. ')+'새로 만든 음성 '+made+'개'+(cloud?', 클라우드에서 받은 것 '+cloud+'개':'')+', 이미 저장돼 있던 것 '+(done-made-cloud-fail)+'개'+(fail?', 실패 '+fail+'개 — '+err:'')+'.';
