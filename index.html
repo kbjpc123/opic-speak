@@ -185,10 +185,12 @@ textarea,input,select{font-size:16px}
  </div>
  <div class="card hide" id="qarand">
   <div class="row" style="margin-top:0;align-items:center"><b>🎲 랜덤 질문 연습</b><span class="hint" id="qrinfo"></span></div>
+  <div id="qrmemo" style="margin-top:8px"></div>
   <div id="qrq" style="margin-top:8px"></div>
   <div id="qra" class="hide" style="margin-top:8px"></div>
   <div class="row">
    <button id="qrplay">🔁 다시 듣기</button>
+   <button class="sec" id="qrprev">⏮ 이전 질문</button>
    <button class="sec" id="qrnext">🎲 다음 질문</button>
    <button class="sec" id="qrans">👀 답변 보기</button>
    <button class="sec hide" id="qrplaya">▶ 답변 듣기</button>
@@ -413,8 +415,38 @@ function beep(){
   o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+0.15);
  }catch(e){}
 }
+const chimeUrls={};
+function chimeUrl(part){
+ if(chimeUrls[part])return chimeUrls[part];
+ const sr=22050,tones=part==='a'?[[784,0],[1047,0.15]]:[[587,0]],len=Math.ceil(sr*(tones[tones.length-1][1]+0.25));
+ const buf=new Int16Array(len);
+ tones.forEach(([f,d])=>{
+  const st=Math.floor(d*sr);
+  for(let i=0;i<sr*0.22&&st+i<len;i++){
+   const t=i/sr,env=t<0.01?t/0.01:Math.exp(-(t-0.01)*14);
+   buf[st+i]+=Math.round(Math.sin(2*Math.PI*f*t)*env*0.35*32767);
+  }
+ });
+ const w=new DataView(new ArrayBuffer(44+len*2));
+ const ws=(o,t)=>{for(let i=0;i<t.length;i++)w.setUint8(o+i,t.charCodeAt(i))};
+ ws(0,'RIFF');w.setUint32(4,36+len*2,true);ws(8,'WAVEfmt ');w.setUint32(16,16,true);w.setUint16(20,1,true);w.setUint16(22,1,true);
+ w.setUint32(24,sr,true);w.setUint32(28,sr*2,true);w.setUint16(32,2,true);w.setUint16(34,16,true);ws(36,'data');w.setUint32(40,len*2,true);
+ for(let i=0;i<len;i++)w.setInt16(44+i*2,buf[i],true);
+ return chimeUrls[part]=URL.createObjectURL(new Blob([w.buffer],{type:'audio/wav'}));
+}
 function qaChime(part){
  if(cfg.qaChime===false)return;
+ try{
+  if(aud){
+   aud.onended=null;aud.onerror=null;
+   aud.src=chimeUrl(part);aud.playbackRate=1;aud.currentTime=0;
+   aud.play().catch(()=>qaChimeWeb(part));
+   return;
+  }
+ }catch(e){}
+ qaChimeWeb(part);
+}
+function qaChimeWeb(part){
  const c=ac();if(!c)return;
  try{
   const t=c.currentTime;
@@ -1201,8 +1233,31 @@ $('qatrtoggle').onclick=()=>{
 };
 $('qatrall').onclick=qaTranslateAll;
 /* --- 랜덤 질문 연습 (선택한 주제에서 무작위로, 다 돌 때까지 중복 없이) --- */
-let qrBag=[],qrBagKey='',qrCur=null,qrQB=null,qrAB=null,qrQT='',qrQP=null,qrTopic='';
+let qrBag=[],qrBagKey='',qrCur=null,qrQB=null,qrAB=null,qrQT='',qrQP=null,qrTopic='',qrHist=[],qrPos=-1;
+function qrShow(p,qp){
+ qrCur=p;qrQP=qp;qrQT=qp.q;
+ qrQB=qaBlock('Q.',qrQT,{pair:qrQP,field:'q',key:qrQP.id+':q'});qrAB=null;
+ qrMemoSet();
+ $('qrq').innerHTML='';$('qrq').append(qrQB);$('qrq').classList.toggle('hide',$('qrhide').checked);
+ $('qra').innerHTML='';$('qra').classList.add('hide');$('qrplaya').classList.add('hide');$('qrans').textContent='👀 답변 보기';
+ const tn=qaCur==='all'?'전체':((qa.topics.find(t=>t.id===qaCur)||{}).name||'');
+ $('qrinfo').textContent=' '+tn+' · 이번 바퀴 남은 질문 '+qrBag.length+'개';
+ $('qrprev').disabled=qrPos<=0;
+ qrTopic=qaCur;$('qarand').classList.remove('hide');
+ qaPlayList(qaItemsOf(qrQB,qrQT,'q'),'rand');
+}
+function qrMemoSet(){
+ const m=$('qrmemo');m.innerHTML='';
+ if(qrCur&&qrCur.memo&&qrCur.memo.trim())m.append(memoBlock(qrCur.memo.trim()));
+}
 function qaRandNext(){
+ if(qrTopic!==qaCur){qrHist=[];qrPos=-1}
+ if(qrPos<qrHist.length-1){
+  for(let k=qrPos+1;k<qrHist.length;k++){
+   const h=qrHist[k],p=qa.pairs.find(x=>x.id===h.pid),qp=p&&(h.qid===p.id?p:(p.x||[]).find(x=>x.id===h.qid));
+   if(p&&qp&&qp.q&&qp.q.trim()){qrPos=k;qrShow(p,qp);return}
+  }
+ }
  const vis=qa.pairs.filter(p=>(qaCur==='all'||p.t===qaCur)&&p.q&&p.q.trim());
  if(!vis.length){$('qamsg').textContent='이 주제에는 들을 질문이 없어요.';return}
  const key=qaCur+'|'+vis.map(p=>p.id).join(',');
@@ -1212,25 +1267,28 @@ function qaRandNext(){
  }
  const nid=qrBag.shift();
  const p=vis.find(x=>x.id===nid);
- qrCur=p;
  const qpool=[p,...(p.x||[])].filter(o=>o.q&&o.q.trim());
- qrQP=qpool[Math.floor(Math.random()*qpool.length)];qrQT=qrQP.q;
- qrQB=qaBlock('Q.',qrQT,{pair:qrQP,field:'q',key:qrQP.id+':q'});qrAB=null;
- $('qrq').innerHTML='';$('qrq').append(qrQB);$('qrq').classList.toggle('hide',$('qrhide').checked);
- $('qra').innerHTML='';$('qra').classList.add('hide');$('qrplaya').classList.add('hide');$('qrans').textContent='👀 답변 보기';
- const tn=qaCur==='all'?'전체':((qa.topics.find(t=>t.id===qaCur)||{}).name||'');
- $('qrinfo').textContent=' '+tn+' · 이번 바퀴 남은 질문 '+qrBag.length+'개';
- qrTopic=qaCur;$('qarand').classList.remove('hide');
- qaPlayList(qaItemsOf(qrQB,qrQT,'q'),'rand');
+ const qp=qpool[Math.floor(Math.random()*qpool.length)];
+ qrHist.push({pid:p.id,qid:qp.id});qrPos=qrHist.length-1;
+ qrShow(p,qp);
+}
+function qaRandPrev(){
+ for(let k=qrPos-1;k>=0;k--){
+  const h=qrHist[k],p=qa.pairs.find(x=>x.id===h.pid),qp=p&&(h.qid===p.id?p:(p.x||[]).find(x=>x.id===h.qid));
+  if(p&&qp&&qp.q&&qp.q.trim()){qrPos=k;qrShow(p,qp);return}
+ }
+ $('qamsg').textContent='이전 질문이 없어요.';
 }
 function qrRefresh(){
  if(!qrCur||!qrQP||!qa.pairs.includes(qrCur))return;
+ qrMemoSet();
  qrQB=qaBlock('Q.',qrQT,{pair:qrQP,field:'q',key:qrQP.id+':q'});$('qrq').innerHTML='';$('qrq').append(qrQB);
  if(qrAB){qrAB=qaBlock('A.',qrCur.a,{pair:qrCur,field:'a',key:qrCur.id+':a'});$('qra').innerHTML='';$('qra').append(qrAB)}
 }
 function renderQA(){renderQAList();try{if(qrTopic!==qaCur)$('qarand').classList.add('hide');qrRefresh()}catch(e){}}
 $('qarandom').onclick=qaRandNext;
 $('qrnext').onclick=qaRandNext;
+$('qrprev').onclick=qaRandPrev;
 $('qrplay').onclick=()=>{
  if(!qrCur)return;
  if(qaPlaying&&qaOwner==='rand'){qaStop();return}
