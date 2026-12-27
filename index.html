@@ -1234,14 +1234,20 @@ $('qatrtoggle').onclick=()=>{
 $('qatrall').onclick=qaTranslateAll;
 /* --- 랜덤 질문 연습 (선택한 주제에서 무작위로, 다 돌 때까지 중복 없이) --- */
 let qrBag=[],qrBagKey='',qrCur=null,qrQB=null,qrAB=null,qrQT='',qrQP=null,qrTopic='',qrHist=[],qrPos=-1;
+function qrLabel(){
+ const xl=(qrCur&&qrCur.x||[]).filter(o=>o.q&&o.q.trim());
+ if(!xl.length)return 'Q.';
+ const i=qrQP===qrCur?0:(qrCur.x||[]).indexOf(qrQP)+1;
+ return 'Q'+(i+1)+'.';
+}
 function qrShow(p,qp){
  qrCur=p;qrQP=qp;qrQT=qp.q;
- qrQB=qaBlock('Q.',qrQT,{pair:qrQP,field:'q',key:qrQP.id+':q'});qrAB=null;
+ qrQB=qaBlock(qrLabel(),qrQT,{pair:qrQP,field:'q',key:qrQP.id+':q'});qrAB=null;
  qrMemoSet();
  $('qrq').innerHTML='';$('qrq').append(qrQB);$('qrq').classList.toggle('hide',$('qrhide').checked);
  $('qra').innerHTML='';$('qra').classList.add('hide');$('qrplaya').classList.add('hide');$('qrans').textContent='👀 답변 보기';
  const tn=qaCur==='all'?'전체':((qa.topics.find(t=>t.id===qaCur)||{}).name||'');
- $('qrinfo').textContent=' '+tn+' · 이번 바퀴 남은 질문 '+qrBag.length+'개';
+ $('qrinfo').textContent=' '+tn+' · 이번 바퀴 남은 질문 '+Math.min(qrBag.length+Math.max(0,qrHist.length-1-qrPos),qa.pairs.filter(x=>(qaCur==='all'||x.t===qaCur)&&x.q&&x.q.trim()).length-1)+'개';
  $('qrprev').disabled=qrPos<=0;
  qrTopic=qaCur;$('qarand').classList.remove('hide');
  qaPlayList(qaItemsOf(qrQB,qrQT,'q'),'rand');
@@ -1282,7 +1288,7 @@ function qaRandPrev(){
 function qrRefresh(){
  if(!qrCur||!qrQP||!qa.pairs.includes(qrCur))return;
  qrMemoSet();
- qrQB=qaBlock('Q.',qrQT,{pair:qrQP,field:'q',key:qrQP.id+':q'});$('qrq').innerHTML='';$('qrq').append(qrQB);
+ qrQB=qaBlock(qrLabel(),qrQT,{pair:qrQP,field:'q',key:qrQP.id+':q'});$('qrq').innerHTML='';$('qrq').append(qrQB);
  if(qrAB){qrAB=qaBlock('A.',qrCur.a,{pair:qrCur,field:'a',key:qrCur.id+':a'});$('qra').innerHTML='';$('qra').append(qrAB)}
 }
 function renderQA(){renderQAList();try{if(qrTopic!==qaCur)$('qarand').classList.add('hide');qrRefresh()}catch(e){}}
